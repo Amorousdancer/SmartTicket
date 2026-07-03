@@ -4,7 +4,7 @@
       <h2>对话记录</h2>
     </div>
 
-    <el-table :data="conversations" style="width: 100%">
+    <el-table :data="conversations" style="width: 100%" v-loading="tableLoading">
       <el-table-column prop="id" label="对话ID" width="220" />
       <el-table-column prop="userId" label="用户ID" width="180" />
       <el-table-column prop="intent" label="意图" width="120">
@@ -55,23 +55,75 @@
         @current-change="handlePageChange"
       />
     </div>
+
+    <!-- 对话详情弹窗 -->
+    <el-dialog
+      v-model="detailVisible"
+      title="对话详情"
+      width="700px"
+      top="5vh"
+    >
+      <div v-loading="detailLoading">
+        <el-descriptions :column="2" border size="small" class="detail-info">
+          <el-descriptions-item label="对话ID">{{ detailData?.id }}</el-descriptions-item>
+          <el-descriptions-item label="用户ID">{{ detailData?.userId }}</el-descriptions-item>
+          <el-descriptions-item label="意图">
+            <el-tag :type="getIntentTagType(detailData?.intent)" size="small">
+              {{ getIntentLabel(detailData?.intent) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag :type="getStatusTagType(detailData?.status)" size="small">
+              {{ getStatusLabel(detailData?.status) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="客服ID">{{ detailData?.agentId || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="满意度">
+            <el-rate
+              v-if="detailData?.satisfaction"
+              :model-value="detailData.satisfaction"
+              disabled
+              show-score
+            />
+            <span v-else>-</span>
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <el-divider content-position="left">消息记录</el-divider>
+
+        <div v-if="detailData && detailData.messages.length > 0" class="message-list">
+          <MessageBubble
+            v-for="msg in detailData.messages"
+            :key="msg.id"
+            :message="msg"
+          />
+        </div>
+        <el-empty v-else description="暂无消息记录" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getConversations } from '@/api/chat'
+import { getConversations, getConversationDetail } from '@/api/chat'
+import MessageBubble from '@/components/MessageBubble.vue'
 import type { Conversation, IntentType, ConversationStatus } from '@/types/chat'
 
-const router = useRouter()
 const conversations = ref<Conversation[]>([])
 const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
+const tableLoading = ref(false)
+
+// 详情弹窗状态
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailData = ref<Conversation | null>(null)
 
 const fetchConversations = async () => {
+  tableLoading.value = true
   try {
     const response = await getConversations(currentPage.value, pageSize.value)
     if (response.data.success) {
@@ -80,6 +132,8 @@ const fetchConversations = async () => {
     }
   } catch (error) {
     ElMessage.error('获取对话记录失败')
+  } finally {
+    tableLoading.value = false
   }
 }
 
@@ -125,9 +179,22 @@ const formatTime = (timestamp: number) => {
   return new Date(timestamp).toLocaleString('zh-CN')
 }
 
-const viewDetail = (conversation: Conversation) => {
-  // TODO: 实现查看详情功能
-  ElMessage.info('查看详情功能开发中')
+const viewDetail = async (conversation: Conversation) => {
+  detailVisible.value = true
+  detailLoading.value = true
+  detailData.value = null
+  try {
+    const response = await getConversationDetail(conversation.id)
+    if (response.data.success) {
+      detailData.value = response.data.data
+    } else {
+      ElMessage.error('获取对话详情失败')
+    }
+  } catch (error) {
+    ElMessage.error('获取对话详情失败')
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 const handlePageChange = (page: number) => {
@@ -158,5 +225,17 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.detail-info {
+  margin-bottom: 10px;
+}
+
+.message-list {
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 10px;
+  background-color: #f5f7fa;
+  border-radius: 8px;
 }
 </style>
