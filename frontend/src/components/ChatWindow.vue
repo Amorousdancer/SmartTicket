@@ -85,7 +85,7 @@ const showSatisfaction = ref(false)
 const satisfactionRating = ref(0)
 const messagesContainer = ref<HTMLElement>()
 
-const conversationId = ref(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`)
+const conversationId = ref(`conv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`)
 
 const intentTagType = computed(() => {
   const map: Record<IntentType, string> = {
@@ -137,9 +137,9 @@ const sendMessage = async () => {
       currentIntent.value = conv.intent
 
       const assistantMessage: Message = {
-        id: `msg_${Date.now()}`,
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         role: 'assistant',
-        content: conv.messages[conv.messages.length - 1].content,
+        content: conv.messages.length > 0 ? conv.messages[conv.messages.length - 1].content : '（无回复）',
         timestamp: Date.now(),
         isTransfer: conv.status === 'transferred'
       }
