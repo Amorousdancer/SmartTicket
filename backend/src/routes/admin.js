@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { get, query } from '../db/sqlite.js'
+import { getOverviewStats } from '../services/statsService.js'
 
 const router = Router()
 
@@ -85,36 +86,11 @@ router.get('/conversations/:id', async (req, res) => {
   }
 })
 
-// 获取满意度统计
+// 获取满意度统计（完整概览数据）
 router.get('/stats/satisfaction', async (req, res) => {
   try {
-    const totalResult = await get('SELECT COUNT(*) as total FROM conversations')
-    const transferredResult = await get(
-      "SELECT COUNT(*) as total FROM conversations WHERE status = 'transferred'"
-    )
-    const satisfactionResult = await get(
-      'SELECT AVG(satisfaction) as avg FROM conversations WHERE satisfaction IS NOT NULL'
-    )
-    const satisfactionDist = await query(
-      `SELECT satisfaction as rating, COUNT(*) as count 
-       FROM conversations 
-       WHERE satisfaction IS NOT NULL 
-       GROUP BY satisfaction`
-    )
-
-    res.json({
-      success: true,
-      data: {
-        totalConversations: totalResult.total,
-        transferredCount: transferredResult.total,
-        averageSatisfaction: satisfactionResult.avg || 0,
-        intentDistribution: [],
-        satisfactionDistribution: satisfactionDist.map(item => ({
-          rating: item.rating,
-          count: item.count
-        }))
-      }
-    })
+    const stats = await getOverviewStats()
+    res.json({ success: true, data: stats })
   } catch (error) {
     console.error('获取满意度统计失败:', error)
     res.status(500).json({
@@ -124,28 +100,11 @@ router.get('/stats/satisfaction', async (req, res) => {
   }
 })
 
-// 获取意图分布统计
+// 获取意图分布统计（完整概览数据，与 /stats/satisfaction 返回相同结构）
 router.get('/stats/intents', async (req, res) => {
   try {
-    const intentDist = await query(
-      `SELECT intent, COUNT(*) as count 
-       FROM conversations 
-       GROUP BY intent`
-    )
-
-    res.json({
-      success: true,
-      data: {
-        totalConversations: 0,
-        transferredCount: 0,
-        averageSatisfaction: 0,
-        intentDistribution: intentDist.map(item => ({
-          intent: item.intent,
-          count: item.count
-        })),
-        satisfactionDistribution: []
-      }
-    })
+    const stats = await getOverviewStats()
+    res.json({ success: true, data: stats })
   } catch (error) {
     console.error('获取意图统计失败:', error)
     res.status(500).json({
