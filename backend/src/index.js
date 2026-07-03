@@ -4,6 +4,7 @@ import dotenv from 'dotenv'
 import { initDatabase } from './db/sqlite.js'
 import chatRoutes from './routes/chat.js'
 import adminRoutes from './routes/admin.js'
+import { mountAgentRoutes } from './agent/routes.js'
 
 // 加载环境变量
 dotenv.config()
@@ -47,6 +48,9 @@ const startServer = async () => {
     // 初始化数据库
     await initDatabase()
     console.log('数据库初始化完成')
+
+    // 挂载 CloudBase Agent SDK 路由（异步，失败则回退规则模式）
+    await mountAgentRoutes(app)
 
     // 启动 HTTP 服务器
     app.listen(PORT, () => {
