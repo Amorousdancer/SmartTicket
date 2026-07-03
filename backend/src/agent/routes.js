@@ -69,10 +69,7 @@ export const callAgent = async (messages, threadId) => {
 
     // AG-UI 协议返回 SSE 流，这里简单解析文本内容
     const text = await response.text()
-    const content = parseAgentResponse(text)
-
-    // 检测是否触发了转人工工具
-    const transferred = content.includes('转接人工客服') || content.includes('已为您转接')
+    const { content, transferred } = parseAgentResponse(text)
 
     return { content, transferred }
   } catch (error) {
@@ -82,12 +79,15 @@ export const callAgent = async (messages, threadId) => {
 }
 
 /**
- * 解析 AG-UI SSE 响应，提取文本内容
- * AG-UI 事件格式：data: {"type":"TEXT_MESSAGE_CONTENT","content":"..."}
+ * 解析 AG-UI SSE 响应，提取文本内容和转人工标记
+ * AG-UI 事件格式：
+ *   data: {"type":"TEXT_MESSAGE_CONTENT","content":"..."}
+ *   data: {"type":"TOOL_CALL","name":"transfer_to_human","args":{"reason":"..."}}
  */
 const parseAgentResponse = (sseText) => {
   const lines = sseText.split('\n')
   let content = ''
+  let transferred = false
 
   for (const line of lines) {
     if (line.startsWith('data: ')) {
@@ -96,13 +96,25 @@ const parseAgentResponse = (sseText) => {
         if (event.type === 'TEXT_MESSAGE_CONTENT' && event.content) {
           content += event.content
         }
+        // 检测 TOOL_CALL 事件中的转人工工具调用
+        if (event.type === 'TOOL_CALL' && event.name === 'transfer_to_human') {
+          transferred = true
+        }
       } catch (e) {
         // 忽略解析错误的行
       }
     }
   }
 
-  return content || '抱歉，我暂时无法处理您的问题。'
+  // 兜底：通过内容关键词检测
+  if (!transferred && content) {
+    transferred = content.includes('已为您转接') || /转.*人工/.test(content)
+  }
+
+  return { 
+    content: content || '抱歉，我暂时无法处理您的问题。', 
+    transferred 
+  }
 }
 
 export default router
