@@ -27,6 +27,12 @@ const router = createRouter({
           name: 'AdminStats',
           component: () => import('@/views/StatsView.vue'),
           meta: { title: '满意度统计' }
+        },
+        {
+          path: 'faq',
+          name: 'AdminFAQ',
+          component: () => import('@/views/FAQManagementView.vue'),
+          meta: { title: 'FAQ 知识库' }
         }
       ]
     }
