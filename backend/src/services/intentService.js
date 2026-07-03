@@ -1,4 +1,6 @@
-// 意图识别服务（基于规则，后续可集成 CodeBuddy SDK）
+// 意图识别服务
+// 规则识别作为基础 + CloudBase Agent SDK 作为增强（通过 chatService 调用 Agent 时由 LLM 推断）
+
 export const recognizeIntent = (message) => {
   const intentRules = [
     {
@@ -39,9 +41,11 @@ export const recognizeIntent = (message) => {
   }
 }
 
-// 模拟 CodeBuddy SDK 的意图识别（后续替换为真实 SDK）
+/**
+ * 意图识别（兼容接口）
+ * 当前使用规则识别，意图标签会随 Agent 回复一并更新
+ * 真实的意图理解由 CloudBase Agent SDK + DeepSeek LLM 在对话中完成
+ */
 export const recognizeIntentWithSDK = async (message) => {
-  // TODO: 集成真实的 CodeBuddy SDK
-  // 目前使用规则识别
   return recognizeIntent(message)
 }
