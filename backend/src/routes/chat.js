@@ -5,7 +5,7 @@ import { searchFAQ } from '../services/faqService.js'
 const router = Router()
 
 // 发送消息，获取 Agent 回复
-router.post('/', async (req, res) => {
+router.post('/chat', async (req, res) => {
   try {
     const { conversationId, message } = req.body
 
