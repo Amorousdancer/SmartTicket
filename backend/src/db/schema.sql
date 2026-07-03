@@ -44,3 +44,22 @@ INSERT OR IGNORE INTO faq (id, question, answer, category, keywords) VALUES
 (4, '订单多久能发货？', '正常情况下，订单将在24小时内发货。您可以在订单详情页面查看物流信息。', 'order_query', '发货时间,物流,配送'),
 (5, '产品出现质量问题怎么办？', '如果产品出现质量问题，请您联系技术支持，我们会为您安排换货或维修。', 'tech_support', '质量问题,故障,维修,换货'),
 (6, '如何联系技术支持？', '您可以通过在线客服联系技术支持，或拨打技术支持热线：400-123-4567。', 'tech_support', '技术支持,联系方式,客服电话');
+
+-- 客服（人工）表
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  status TEXT DEFAULT 'online',   -- online, offline, busy
+  current_load INTEGER DEFAULT 0,
+  max_concurrent INTEGER DEFAULT 5,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_agents_status ON agents(status);
+
+-- 插入初始客服数据
+INSERT OR IGNORE INTO agents (id, name, status, current_load, max_concurrent) VALUES
+('agent_001', '客服小张', 'online', 0, 5),
+('agent_002', '客服小李', 'online', 0, 5),
+('agent_003', '客服小王', 'online', 0, 5);
