@@ -1,6 +1,7 @@
 import { run, get, query } from '../db/sqlite.js'
 import { recognizeIntent } from './intentService.js'
 import { searchFAQ } from './faqService.js'
+import { callAgent } from '../agent/routes.js'
 
 export const handleChat = async (conversationId, userMessage) => {
   try {
@@ -48,31 +49,45 @@ export const handleChat = async (conversationId, userMessage) => {
     }
     messages.push(userMsg)
 
-    // 4. 识别意图
+    // 4. 识别意图（规则识别，用于标签展示和统计）
     const intentResult = recognizeIntent(userMessage)
     
-    // 5. 搜索相关 FAQ
+    // 5. 搜索相关 FAQ（用于前端展示）
     const faqResults = await searchFAQ(userMessage)
     
-    // 6. 生成 Agent 回复（模拟，后续集成 CodeBuddy SDK）
+    // 6. 生成 Agent 回复
+    //    优先调用 CloudBase Agent SDK（真实 AI 回复）
+    //    失败时回退到规则 + FAQ 模式
     let agentResponse = ''
     let shouldTransfer = false
 
-    if (faqResults.length > 0) {
-      // 使用 FAQ 答案回复
+    // 构造 Agent 调用所需的 messages 格式（role + content）
+    const agentMessages = messages.map(m => ({
+      role: m.role,
+      content: m.content
+    }))
+
+    const agentResult = await callAgent(agentMessages, conversationId)
+
+    if (agentResult && agentResult.content) {
+      // 使用 Agent 的真实回复
+      agentResponse = agentResult.content
+      shouldTransfer = agentResult.transferred
+    } else if (faqResults.length > 0) {
+      // 回退：使用 FAQ 答案回复
       agentResponse = faqResults[0].answer
     } else if (intentResult.intent === 'unknown') {
-      // 无法识别意图，建议转人工
+      // 回退：无法识别意图，建议转人工
       agentResponse = '抱歉，我暂时无法理解您的问题。我可以帮您转接人工客服，请问是否需要？'
       shouldTransfer = true
     } else {
-      // 通用回复
+      // 回退：通用回复
       const intentLabels = {
         refund: '退款问题',
         order_query: '订单查询',
         tech_support: '技术支持'
       }
-      agentResponse = `我已了解您的问题属于${intentLabels[intentResult.intent]}。让我为您查询相关信息...（这是模拟回复，后续将集成 CodeBuddy SDK 生成更智能的回复）`
+      agentResponse = `我已了解您的问题属于${intentLabels[intentResult.intent]}。让我为您查询相关信息...（Agent 服务暂不可用，当前为回退回复）`
     }
 
     // 7. 添加 Agent 回复
