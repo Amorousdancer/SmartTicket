@@ -14,6 +14,7 @@ const router = createRouter({
       name: 'Admin',
       component: () => import('@/views/AdminView.vue'),
       meta: { title: '管理后台' },
+      redirect: '/admin/conversations',
       children: [
         {
           path: 'conversations',

@@ -2,6 +2,12 @@ import { run, get, query } from '../db/sqlite.js'
 import { recognizeIntent } from './intentService.js'
 import { searchFAQ } from './faqService.js'
 import { callAgent } from '../agent/routes.js'
+import { assignAgent } from './agentService.js'
+
+/**
+ * 生成唯一消息 ID
+ */
+const generateMsgId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 
 export const handleChat = async (conversationId, userMessage) => {
   try {
@@ -13,7 +19,7 @@ export const handleChat = async (conversationId, userMessage) => {
 
     if (!conversation) {
       // 创建新对话
-      const userId = `user_${Date.now()}`
+      const userId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
       const newConversation = {
         id: conversationId,
         user_id: userId,
@@ -42,7 +48,7 @@ export const handleChat = async (conversationId, userMessage) => {
 
     // 3. 添加用户消息
     const userMsg = {
-      id: `msg_${Date.now()}`,
+      id: generateMsgId(),
       role: 'user',
       content: userMessage,
       timestamp: Date.now()
@@ -52,12 +58,10 @@ export const handleChat = async (conversationId, userMessage) => {
     // 4. 识别意图（规则识别，用于标签展示和统计）
     const intentResult = recognizeIntent(userMessage)
     
-    // 5. 搜索相关 FAQ（用于前端展示）
+    // 5. 搜索相关 FAQ（用于前端展示和回退）
     const faqResults = await searchFAQ(userMessage)
     
     // 6. 生成 Agent 回复
-    //    优先调用 CloudBase Agent SDK（真实 AI 回复）
-    //    失败时回退到规则 + FAQ 模式
     let agentResponse = ''
     let shouldTransfer = false
 
@@ -73,13 +77,24 @@ export const handleChat = async (conversationId, userMessage) => {
       // 使用 Agent 的真实回复
       agentResponse = agentResult.content
       shouldTransfer = agentResult.transferred
+
+      // 如果 Agent 判定转人工，立即分配在线客服并落库
+      if (shouldTransfer && conversation.status === 'active') {
+        const assignResult = await assignAgent(conversationId)
+        if (assignResult) {
+          console.log(`对话 ${conversationId} 已分配给客服 ${assignResult.agentName} (${assignResult.agentId})`)
+          agentResponse += `\n\n[已为您转接人工客服：${assignResult.agentName}]`
+        } else {
+          agentResponse += '\n\n当前人工客服繁忙，请稍后再试或点击"转人工"按钮重试。'
+          shouldTransfer = false  // 分配失败则不标记 transferred
+        }
+      }
     } else if (faqResults.length > 0) {
       // 回退：使用 FAQ 答案回复
       agentResponse = faqResults[0].answer
     } else if (intentResult.intent === 'unknown') {
-      // 回退：无法识别意图，建议转人工
-      agentResponse = '抱歉，我暂时无法理解您的问题。我可以帮您转接人工客服，请问是否需要？'
-      shouldTransfer = true
+      // 回退：无法识别意图，引导用户但不自动转人工
+      agentResponse = '抱歉，我暂时无法理解您的问题。您可以尝试描述更具体的内容，或点击"转人工"按钮联系客服。'
     } else {
       // 回退：通用回复
       const intentLabels = {
@@ -92,7 +107,7 @@ export const handleChat = async (conversationId, userMessage) => {
 
     // 7. 添加 Agent 回复
     const assistantMsg = {
-      id: `msg_${Date.now() + 1}`,
+      id: generateMsgId(),
       role: 'assistant',
       content: agentResponse,
       timestamp: Date.now()

@@ -1,6 +1,8 @@
 import { Router } from 'express'
+import { run, get } from '../db/sqlite.js'
 import { handleChat, getConversation, getConversations } from '../services/chatService.js'
 import { searchFAQ } from '../services/faqService.js'
+import { assignAgent } from '../services/agentService.js'
 
 const router = Router()
 
@@ -58,7 +60,7 @@ router.get('/faq/search', async (req, res) => {
   }
 })
 
-// 请求转接人工客服
+// 请求转接人工客服（负载均衡分配）
 router.post('/transfer', async (req, res) => {
   try {
     const { conversationId } = req.body
@@ -70,19 +72,42 @@ router.post('/transfer', async (req, res) => {
       })
     }
 
-    // 更新对话状态为 transferred
-    const { run, get } = await import('../db/sqlite.js')
-    await run(
-      `UPDATE conversations SET status = 'transferred', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    // 校验对话是否存在且为 active 状态
+    const conv = await get(
+      'SELECT id, status FROM conversations WHERE id = ?',
       [conversationId]
     )
 
-    // 模拟分配人工客服
-    const agentId = `agent_${Math.random().toString(36).substr(2, 6)}`
+    if (!conv) {
+      return res.status(404).json({
+        success: false,
+        message: '对话不存在'
+      })
+    }
+
+    if (conv.status !== 'active') {
+      return res.status(400).json({
+        success: false,
+        message: `当前对话状态为 ${conv.status}，无法转人工`
+      })
+    }
+
+    // 使用 agentService 分配在线客服（简单负载均衡）
+    const result = await assignAgent(conversationId)
+
+    if (!result) {
+      return res.status(503).json({
+        success: false,
+        message: '当前没有可用的在线客服，请稍后再试'
+      })
+    }
 
     res.json({
       success: true,
-      data: { agentId }
+      data: {
+        agentId: result.agentId,
+        agentName: result.agentName
+      }
     })
   } catch (error) {
     console.error('转接失败:', error)
@@ -105,7 +130,6 @@ router.post('/satisfaction', async (req, res) => {
       })
     }
 
-    const { run } = await import('../db/sqlite.js')
     await run(
       `UPDATE conversations SET satisfaction = ?, feedback = ?, status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
       [rating, feedback || '', conversationId]

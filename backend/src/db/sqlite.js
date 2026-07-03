@@ -1,5 +1,4 @@
 import sqlite3 from 'sqlite3'
-import { promisify } from 'util'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
@@ -21,23 +20,21 @@ export const initDatabase = async () => {
         return
       }
       console.log('数据库连接成功')
-    })
 
-    // 读取并执行 schema
-    const schema = fs.readFileSync(schemaPath, 'utf8')
-    const statements = schema.split(';').filter(stmt => stmt.trim())
-
-    db.serialize(() => {
-      statements.forEach((stmt) => {
-        db.run(stmt, (err) => {
-          if (err) {
-            console.error('执行 SQL 失败:', err)
-          }
-        })
+      // 用 db.exec 一次性执行整个 schema 文件
+      // db.exec 会在全部 SQL 语句执行完毕后调用回调，避免 db.serialize 的竞态问题
+      // （db.serialize 只保证串行排队，但本身同步返回，不等待语句完成）
+      const schema = fs.readFileSync(schemaPath, 'utf8')
+      db.exec(schema, (execErr) => {
+        if (execErr) {
+          console.error('执行 schema 失败:', execErr)
+          reject(execErr)
+          return
+        }
+        console.log('数据库 schema 初始化完成')
+        resolve(db)
       })
     })
-
-    resolve(db)
   })
 }
 
