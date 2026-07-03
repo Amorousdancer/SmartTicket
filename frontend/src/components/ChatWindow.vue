@@ -68,11 +68,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Loading, QuestionFilled } from '@element-plus/icons-vue'
 import MessageBubble from './MessageBubble.vue'
-import { sendMessage, searchFAQ, requestTransfer, submitSatisfaction } from '@/api/chat'
+import { sendMessage as sendMessageApi, searchFAQ, requestTransfer, submitSatisfaction as submitSatisfactionApi } from '@/api/chat'
 import type { Message, FAQItem, IntentType } from '@/types/chat'
 
 const messages = ref<Message[]>([])
@@ -131,7 +131,7 @@ const sendMessage = async () => {
   await scrollToBottom()
 
   try {
-    const response = await sendMessage(conversationId.value, userMessage.content)
+    const response = await sendMessageApi(conversationId.value, userMessage.content)
     if (response.data.success) {
       const conv = response.data.data
       currentIntent.value = conv.intent
@@ -188,7 +188,7 @@ const submitSatisfaction = async () => {
   }
 
   try {
-    await submitSatisfaction({
+    await submitSatisfactionApi({
       conversationId: conversationId.value,
       rating: satisfactionRating.value
     })
