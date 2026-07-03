@@ -1,7 +1,7 @@
 import { run, get, query } from '../db/sqlite.js'
 import { recognizeIntent } from './intentService.js'
 import { searchFAQ } from './faqService.js'
-import { callAgent } from '../agent/routes.js'
+import { generateResponse } from './deepseekService.js'
 import { assignAgent } from './agentService.js'
 
 /**
@@ -61,24 +61,25 @@ export const handleChat = async (conversationId, userMessage) => {
     // 5. 搜索相关 FAQ（用于前端展示和回退）
     const faqResults = await searchFAQ(userMessage)
     
-    // 6. 生成 Agent 回复
+    // 6. 生成 AI 回复（优先使用 DeepSeek LLM）
     let agentResponse = ''
     let shouldTransfer = false
 
-    // 构造 Agent 调用所需的 messages 格式（role + content）
-    const agentMessages = messages.map(m => ({
+    // 构造消息历史格式
+    const aiMessages = messages.map(m => ({
       role: m.role,
       content: m.content
     }))
 
-    const agentResult = await callAgent(agentMessages, conversationId)
+    // 尝试调用 DeepSeek API（传入 FAQ 检索结果，开启 RAG 知识库约束）
+    const deepseekResult = await generateResponse(aiMessages, faqResults)
 
-    if (agentResult && agentResult.content) {
-      // 使用 Agent 的真实回复
-      agentResponse = agentResult.content
-      shouldTransfer = agentResult.transferred
+    if (deepseekResult && deepseekResult.content) {
+      // 使用 DeepSeek 的真实回复
+      agentResponse = deepseekResult.content
+      shouldTransfer = deepseekResult.transferred
 
-      // 如果 Agent 判定转人工，立即分配在线客服并落库
+      // 如果 AI 判定转人工，立即分配在线客服并落库
       if (shouldTransfer && conversation.status === 'active') {
         const assignResult = await assignAgent(conversationId)
         if (assignResult) {
@@ -102,7 +103,7 @@ export const handleChat = async (conversationId, userMessage) => {
         order_query: '订单查询',
         tech_support: '技术支持'
       }
-      agentResponse = `我已了解您的问题属于${intentLabels[intentResult.intent]}。让我为您查询相关信息...（Agent 服务暂不可用，当前为回退回复）`
+      agentResponse = `我已了解您的问题属于${intentLabels[intentResult.intent]}。请问能提供更多细节吗？这样我能更好地帮助您。`
     }
 
     // 7. 添加 Agent 回复
