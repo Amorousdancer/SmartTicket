@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { run, get } from '../db/sqlite.js'
 import { handleChat, getConversation, getConversations } from '../services/chatService.js'
-import { searchFAQ } from '../services/faqService.js'
+import { searchFAQ, addFAQ, getAllFAQs } from '../services/faqService.js'
 import { assignAgent } from '../services/agentService.js'
 
 const router = Router()
@@ -145,6 +145,80 @@ router.post('/satisfaction', async (req, res) => {
       success: false,
       message: '提交失败'
     })
+  }
+})
+
+// ============================================================
+// FAQ 知识库管理 API（增删改查）
+// ============================================================
+
+// 获取所有 FAQ
+router.get('/faq/list', async (req, res) => {
+  try {
+    const faqs = await getAllFAQs()
+    res.json({ success: true, data: faqs })
+  } catch (error) {
+    console.error('获取 FAQ 列表失败:', error)
+    res.status(500).json({ success: false, message: '获取失败' })
+  }
+})
+
+// 添加 FAQ
+router.post('/faq/add', async (req, res) => {
+  try {
+    const { question, answer, category, keywords } = req.body
+    if (!question || !answer) {
+      return res.status(400).json({ success: false, message: '问题和答案不能为空' })
+    }
+    const result = await addFAQ(
+      question,
+      answer,
+      category || 'unknown',
+      keywords || ''
+    )
+    res.json({ success: true, data: { id: result.lastID, question, answer } })
+  } catch (error) {
+    console.error('添加 FAQ 失败:', error)
+    res.status(500).json({ success: false, message: '添加失败' })
+  }
+})
+
+// 更新 FAQ
+router.put('/faq/update/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const { question, answer, category, keywords } = req.body
+    if (!question || !answer) {
+      return res.status(400).json({ success: false, message: '问题和答案不能为空' })
+    }
+    const existing = await get('SELECT id FROM faq WHERE id = ?', [id])
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'FAQ 不存在' })
+    }
+    await run(
+      `UPDATE faq SET question = ?, answer = ?, category = ?, keywords = ? WHERE id = ?`,
+      [question, answer, category || 'unknown', keywords || '', id]
+    )
+    res.json({ success: true, data: { id, question, answer } })
+  } catch (error) {
+    console.error('更新 FAQ 失败:', error)
+    res.status(500).json({ success: false, message: '更新失败' })
+  }
+})
+
+// 删除 FAQ
+router.delete('/faq/delete/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const existing = await get('SELECT id FROM faq WHERE id = ?', [id])
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'FAQ 不存在' })
+    }
+    await run('DELETE FROM faq WHERE id = ?', [id])
+    res.json({ success: true, message: '删除成功' })
+  } catch (error) {
+    console.error('删除 FAQ 失败:', error)
+    res.status(500).json({ success: false, message: '删除失败' })
   }
 })
 

@@ -17,6 +17,10 @@
           <el-icon><DataAnalysis /></el-icon>
           <span>满意度统计</span>
         </el-menu-item>
+        <el-menu-item index="/admin/faq">
+          <el-icon><Collection /></el-icon>
+          <span>FAQ 知识库</span>
+        </el-menu-item>
       </el-menu>
     </div>
     <div class="main-content">
@@ -28,7 +32,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ChatDotRound, DataAnalysis } from '@element-plus/icons-vue'
+import { ChatDotRound, DataAnalysis, Collection } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
