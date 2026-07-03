@@ -1,17 +1,23 @@
 # 智能客服 Agent Web 应用
 
-基于 CodeBuddy SDK 的智能客服 Agent 应用，支持多轮对话、FAQ 知识库检索、意图识别、自动转人工、对话历史持久化和管理后台。
+基于 **CloudBase Agent SDK**（腾讯云开发 AI Agent SDK）+ DeepSeek LLM 的智能客服 Agent 应用，支持多轮对话、FAQ 知识库检索、意图识别、自动转人工、对话历史持久化和管理后台。
 
 ## 功能特性
 
-- ✅ **多轮对话**: 支持用户与 Agent 连续对话，保持上下文
+- ✅ **多轮对话**: 基于 CloudBase Agent SDK + LangChain，支持上下文感知的连续对话
 - ✅ **FAQ 知识库检索**: 根据用户问题检索 FAQ 库，返回匹配答案
 - ✅ **意图识别**: 自动识别用户意图（退款/查询订单/技术支持）
-- ✅ **自动转人工**: 当 Agent 无法解决时，自动转接人工客服
+- ✅ **自动转人工**: 当 Agent 无法解决时，通过 LangChain Tool 自动转接人工客服
 - ✅ **对话历史持久化**: 所有对话记录存储到 SQLite 数据库
 - ✅ **管理后台**: 查看对话记录、满意度统计
+- ✅ **AG-UI 协议**: 前端可通过 @ag-ui/client 直接连接 Agent
 
 ## 技术栈
+
+### AI 能力
+- **CloudBase Agent SDK** (`@cloudbase/agent-server`) - AG-UI 协议 Agent 服务
+- **LangChain** - Agent 编排框架
+- **DeepSeek** - LLM 大模型（通过 OpenAI 兼容接口）
 
 ### 前端
 - Vue 3 + TypeScript
@@ -105,7 +111,7 @@ git checkout -b dev
 
 ## 待完成
 
-- [ ] 集成真实 CodeBuddy SDK（目前使用模拟实现）
+- [ ] 配置 DeepSeek API Key（在 `backend/.env` 中填入）
 - [ ] 完善对话详情查看功能
 - [ ] 添加用户认证
 - [ ] 优化 FAQ 检索算法（支持语义搜索）
