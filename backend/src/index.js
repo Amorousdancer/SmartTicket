@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import dotenv from 'dotenv'
-import { initDatabase } from './db/sqlite.js'
+import { initDatabase, closeDatabase } from './db/sqlite.js'
 import chatRoutes from './routes/chat.js'
 import adminRoutes from './routes/admin.js'
 import { mountAgentRoutes } from './agent/routes.js'
@@ -68,5 +68,11 @@ startServer()
 // 优雅退出
 process.on('SIGINT', async () => {
   console.log('正在关闭服务器...')
+  try {
+    await closeDatabase()
+    console.log('数据库连接已关闭')
+  } catch (e) {
+    // 忽略关闭错误
+  }
   process.exit(0)
 })
